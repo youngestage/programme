@@ -4,10 +4,7 @@ import { WEDDING_DATA } from "./content.js";
 // STATE
 // =========================================================
 let readingScale = Number(localStorage.getItem("ok26_scale") || 1);
-let rawSelectedFile = null;
-let processedDataUrl = null;
-let isCloudConfigured = false;
-const LOCAL_GALLERY_KEY = "ok26_local_memories";
+let activeHymnKey = "great-is-thy-faithfulness";
 
 // =========================================================
 // DOM REFS
@@ -18,33 +15,29 @@ const reopenSplashBtn = document.getElementById("reopenSplashBtn");
 const appShell = document.getElementById("appShell");
 
 const navTabs = document.querySelectorAll(".nav-tab");
+const navIndicator = document.querySelector(".nav-indicator");
 const tabPanels = document.querySelectorAll(".tab-panel");
-const quickPills = document.querySelectorAll("[data-jump]");
 
 const fontDownBtn = document.getElementById("fontDownBtn");
 const fontUpBtn = document.getElementById("fontUpBtn");
-const countdownPill = document.getElementById("countdownPill");
 
 const ministersList = document.getElementById("ministersList");
 const serviceList = document.getElementById("serviceList");
-const hymnsContainer = document.getElementById("hymnsContainer");
-const scriptureContainer = document.getElementById("scriptureContainer");
+const hymnSelector = document.getElementById("hymnSelector");
+const hymnsReader = document.getElementById("hymnsReader");
 
-// Camera elements
-const takePhotoBtn = document.getElementById("takePhotoBtn");
-const pickPhotoBtn = document.getElementById("pickPhotoBtn");
-const cameraCaptureInput = document.getElementById("cameraCaptureInput");
-const galleryPickInput = document.getElementById("galleryPickInput");
-const camPreviewWrap = document.getElementById("camPreviewWrap");
-const camPreviewImg = document.getElementById("camPreviewImg");
-const stampToggle = document.getElementById("stampToggle");
-const guestNameInput = document.getElementById("guestNameInput");
-const guestWishInput = document.getElementById("guestWishInput");
-const cancelPhotoBtn = document.getElementById("cancelPhotoBtn");
-const uploadPhotoBtn = document.getElementById("uploadPhotoBtn");
-const camStatusBanner = document.getElementById("camStatusBanner");
-const galleryGrid = document.getElementById("galleryGrid");
-const galleryCount = document.getElementById("galleryCount");
+// =========================================================
+// HAPTICS (Android / supported mobile devices)
+// =========================================================
+function haptic(pattern = 8) {
+  try {
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      navigator.vibrate(pattern);
+    }
+  } catch {
+    // Ignore on unsupported browsers
+  }
+}
 
 // =========================================================
 // SPLASH SCREEN
@@ -57,14 +50,25 @@ function openApp() {
 }
 
 function showSplash() {
+  haptic(8);
   splash.classList.remove("is-hidden");
   document.body.classList.add("splash-active");
 }
 
-enterBtn.addEventListener("click", openApp);
-reopenSplashBtn.addEventListener("click", showSplash);
+enterBtn.addEventListener("pointerdown", () => haptic(10));
+enterBtn.addEventListener("click", () => {
+  enterBtn.classList.add("is-pressed");
+  haptic([14, 32, 22]);
+  setTimeout(() => {
+    enterBtn.classList.remove("is-pressed");
+    openApp();
+  }, 150);
+});
 
-// If returning within the same session (e.g., from qr.html), allow instant access if hash is set
+if (reopenSplashBtn) {
+  reopenSplashBtn.addEventListener("click", showSplash);
+}
+
 if (window.location.hash && window.location.hash !== "#cover") {
   openApp();
 }
@@ -72,30 +76,27 @@ if (window.location.hash && window.location.hash !== "#cover") {
 // =========================================================
 // NAVIGATION TABS
 // =========================================================
-function switchTab(tabName, scrollTargetId = null) {
-  navTabs.forEach((btn) => {
-    btn.classList.toggle("is-active", btn.dataset.tab === tabName);
+function switchTab(tabName) {
+  let activeIndex = 0;
+  navTabs.forEach((btn, idx) => {
+    const isActive = btn.dataset.tab === tabName;
+    btn.classList.toggle("is-active", isActive);
+    if (isActive) activeIndex = idx;
   });
+  if (navIndicator) {
+    navIndicator.style.transform = `translateX(${activeIndex * 100}%)`;
+  }
   tabPanels.forEach((panel) => {
     panel.classList.toggle("is-active", panel.id === `panel-${tabName}`);
   });
-
-  if (scrollTargetId) {
-    requestAnimationFrame(() => {
-      const el = document.getElementById(scrollTargetId);
-      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  } else {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 navTabs.forEach((btn) => {
-  btn.addEventListener("click", () => switchTab(btn.dataset.tab));
-});
-
-quickPills.forEach((pill) => {
-  pill.addEventListener("click", () => switchTab(pill.dataset.jump));
+  btn.addEventListener("click", () => {
+    haptic(8);
+    switchTab(btn.dataset.tab);
+  });
 });
 
 // =========================================================
@@ -108,11 +109,13 @@ function applyFontScale() {
 }
 
 fontDownBtn.addEventListener("click", () => {
+  haptic(6);
   readingScale -= 0.1;
   applyFontScale();
 });
 
 fontUpBtn.addEventListener("click", () => {
+  haptic(6);
   readingScale += 0.1;
   applyFontScale();
 });
@@ -120,37 +123,7 @@ fontUpBtn.addEventListener("click", () => {
 applyFontScale();
 
 // =========================================================
-// COUNTDOWN BADGE
-// =========================================================
-function updateCountdown() {
-  const target = new Date(WEDDING_DATA.isoDate).getTime();
-  const now = Date.now();
-  const diff = target - now;
-
-  if (diff <= 0 && diff > -86400000) {
-    countdownPill.textContent = "Today Is the Day! • Celebrating Forever in Christ";
-    return;
-  }
-  if (diff <= -86400000) {
-    countdownPill.textContent = "Joined in Holy Matrimony • 8th December 2026";
-    return;
-  }
-
-  const days = Math.floor(diff / 86400000);
-  const hours = Math.floor((diff % 86400000) / 3600000);
-  if (days > 0) {
-    countdownPill.textContent = `${days} day${days === 1 ? "" : "s"}, ${hours} hr${hours === 1 ? "" : "s"} to #OKtillforever'26`;
-  } else {
-    const mins = Math.floor((diff % 3600000) / 60000);
-    countdownPill.textContent = `${hours} hr${hours === 1 ? "" : "s"}, ${mins} min to Holy Matrimony`;
-  }
-}
-
-updateCountdown();
-setInterval(updateCountdown, 60000);
-
-// =========================================================
-// RENDER: MINISTERS, ORDER OF SERVICE, HYMNS, RSVP
+// RENDER: MINISTERS, ORDER OF SERVICE & HYMNBOOK
 // =========================================================
 function escapeHtml(str = "") {
   return String(str)
@@ -162,31 +135,8 @@ function escapeHtml(str = "") {
 
 function renderMinisters() {
   ministersList.innerHTML = WEDDING_DATA.ministers
-    .map(
-      (name) => `
-      <div class="minister-item">
-        <span class="minister-dot"></span>
-        <span>${escapeHtml(name)}</span>
-      </div>`
-    )
-    .join("");
-}
-
-function renderHymnHtml(hymn) {
-  return `
-    <article id="hymn-${hymn.id}" class="hymn-card">
-      <span class="hymn-badge">${escapeHtml(hymn.badge)}</span>
-      <h3 class="hymn-title">${escapeHtml(hymn.title)}</h3>
-      ${hymn.stanzas
-        .map(
-          (stanza) => `
-        <div class="stanza ${stanza.isChorus ? "is-chorus" : ""}">
-          <span class="stanza-label">${escapeHtml(stanza.label)}</span>
-          ${stanza.lines.map((l) => `<div>${escapeHtml(l)}</div>`).join("")}
-        </div>`
-        )
-        .join("")}
-    </article>`;
+    .map((name) => `<span>${escapeHtml(name)}</span>`)
+    .join(`<span class="roll-sep" aria-hidden="true">✦</span>`);
 }
 
 function renderBlockHtml(block) {
@@ -224,15 +174,18 @@ function renderBlockHtml(block) {
   return "";
 }
 
+const ROMAN_NUMERALS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+
 function renderOrderOfService() {
   serviceList.innerHTML = WEDDING_DATA.orderOfService
     .map((item, idx) => {
+      const roman = ROMAN_NUMERALS[idx] || item.number;
       let bodyHtml = "";
       if (item.hymnId) {
         const hymn = WEDDING_DATA.hymns.find((h) => h.id === item.hymnId);
         if (hymn) {
           bodyHtml = `
-            <div style="margin-top: 10px;">
+            <div style="margin-top: 8px;">
               ${hymn.stanzas
                 .map(
                   (s) => `
@@ -251,16 +204,35 @@ function renderOrderOfService() {
         bodyHtml = item.blocks.map(renderBlockHtml).join("");
       }
 
+      const isExpandable =
+        Boolean(item.hymnId) ||
+        (Array.isArray(item.blocks) &&
+          !(item.blocks.length === 1 && item.blocks[0].type === "note"));
+
+      if (!isExpandable) {
+        return `
+          <div class="service-item is-static">
+            <div class="service-row-static">
+              <span class="service-num">${roman}</span>
+              <span class="service-meta">
+                <div class="service-title">${escapeHtml(item.title)}</div>
+                <div class="service-sub">${escapeHtml(item.subtitle || item.summary)}</div>
+              </span>
+            </div>
+          </div>`;
+      }
+
       return `
-        <div class="service-item ${idx === 1 ? "is-open" : ""}">
-          <button class="service-trigger" type="button" aria-expanded="${idx === 1 ? "true" : "false"}">
-            <span class="service-num">${escapeHtml(item.number)}</span>
+        <div class="service-item">
+          <button class="service-trigger" type="button" aria-expanded="false">
+            <span class="service-num">${roman}</span>
             <span class="service-meta">
               <div class="service-title">${escapeHtml(item.title)}</div>
               <div class="service-sub">${escapeHtml(item.subtitle || item.summary)}</div>
             </span>
-            <svg class="service-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="m6 9 6 6 6-6"/>
+            <!-- Iconsax: arrow-down-1 -->
+            <svg class="service-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19.92 8.95 13.4 15.47c-.77.77-2.03.77-2.8 0L4.08 8.95"/>
             </svg>
           </button>
           <div class="service-body">${bodyHtml}</div>
@@ -270,6 +242,7 @@ function renderOrderOfService() {
 
   serviceList.querySelectorAll(".service-trigger").forEach((trigger) => {
     trigger.addEventListener("click", () => {
+      haptic(6);
       const card = trigger.closest(".service-item");
       const willOpen = !card.classList.contains("is-open");
       card.classList.toggle("is-open", willOpen);
@@ -279,247 +252,107 @@ function renderOrderOfService() {
 
   serviceList.querySelectorAll("[data-open-hymn]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      switchTab("hymns", `hymn-${btn.dataset.openHymn}`);
+      haptic(8);
+      activeHymnKey = btn.dataset.openHymn;
+      renderHymnsAndScripture();
+      switchTab("hymns");
     });
   });
 }
+
+const HYMNBOOK_ITEMS = [
+  { key: "great-is-thy-faithfulness", shortLabel: "Hymn I" },
+  { key: "to-god-be-the-glory", shortLabel: "Hymn II" },
+  { key: "showers-of-blessing", shortLabel: "Hymn III" },
+  { key: "scripture", shortLabel: "Ephesians 5" },
+];
 
 function renderHymnsAndScripture() {
-  hymnsContainer.innerHTML = WEDDING_DATA.hymns.map(renderHymnHtml).join("");
+  const currentIdx = Math.max(
+    0,
+    HYMNBOOK_ITEMS.findIndex((i) => i.key === activeHymnKey)
+  );
 
-  const scriptureItem = WEDDING_DATA.orderOfService.find((i) => i.category === "scripture");
-  if (scriptureItem && scriptureItem.blocks) {
-    scriptureContainer.innerHTML = `<div style="font-size: calc(0.96rem * var(--reading-scale));">${scriptureItem.blocks
-      .map(renderBlockHtml)
-      .join("")}</div>`;
+  hymnSelector.innerHTML = HYMNBOOK_ITEMS.map(
+    (item) => `
+    <button
+      class="hymn-pill ${item.key === activeHymnKey ? "is-active" : ""}"
+      data-hymn-key="${item.key}"
+      type="button"
+      role="tab"
+      aria-selected="${item.key === activeHymnKey ? "true" : "false"}"
+    >${item.shortLabel}</button>`
+  ).join("");
+
+  hymnSelector.querySelectorAll(".hymn-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      haptic(6);
+      activeHymnKey = btn.dataset.hymnKey;
+      renderHymnsAndScripture();
+    });
+  });
+
+  const prevItem = currentIdx > 0 ? HYMNBOOK_ITEMS[currentIdx - 1] : null;
+  const nextItem =
+    currentIdx < HYMNBOOK_ITEMS.length - 1 ? HYMNBOOK_ITEMS[currentIdx + 1] : null;
+
+  const navFooterHtml = `
+    <div class="hymnbook-nav">
+      ${
+        prevItem
+          ? `<button class="hymnbook-nav-btn" data-nav-key="${prevItem.key}" type="button">&larr; ${prevItem.shortLabel}</button>`
+          : `<span></span>`
+      }
+      ${
+        nextItem
+          ? `<button class="hymnbook-nav-btn" data-nav-key="${nextItem.key}" type="button">${nextItem.shortLabel} &rarr;</button>`
+          : `<span></span>`
+      }
+    </div>`;
+
+  if (activeHymnKey === "scripture") {
+    const scriptureItem = WEDDING_DATA.orderOfService.find((i) => i.category === "scripture");
+    const bodyHtml = scriptureItem?.blocks ? scriptureItem.blocks.map(renderBlockHtml).join("") : "";
+    hymnsReader.innerHTML = `
+      <div class="hymnbook-header">
+        <span class="hymn-badge">Scripture Reading • VI</span>
+        <h3 class="hymn-title">Ephesians 5:20–33</h3>
+      </div>
+      <div style="font-family: var(--font-serif); font-size: calc(1.12rem * var(--reading-scale)); line-height: 1.72;">
+        ${bodyHtml}
+      </div>
+      ${navFooterHtml}`;
+  } else {
+    const hymn =
+      WEDDING_DATA.hymns.find((h) => h.id === activeHymnKey) || WEDDING_DATA.hymns[0];
+    hymnsReader.innerHTML = `
+      <div class="hymnbook-header">
+        <span class="hymn-badge">${escapeHtml(hymn.badge)}</span>
+        <h3 class="hymn-title">${escapeHtml(hymn.title)}</h3>
+      </div>
+      <div class="hymn-stanzas">
+        ${hymn.stanzas
+          .map(
+            (stanza) => `
+          <div class="stanza ${stanza.isChorus ? "is-chorus" : ""}">
+            <span class="stanza-label">${escapeHtml(stanza.label)}</span>
+            ${stanza.lines.map((l) => `<div>${escapeHtml(l)}</div>`).join("")}
+          </div>`
+          )
+          .join("")}
+      </div>
+      ${navFooterHtml}`;
   }
-}
 
-// =========================================================
-// WEDDING CAM (CLIENT COMPRESSION + SUPABASE + GOOGLE DRIVE)
-// =========================================================
-function showCamStatus(message, type = "info") {
-  camStatusBanner.textContent = message;
-  camStatusBanner.className = `status-banner is-show is-${type}`;
-}
-
-function clearCamStatus() {
-  camStatusBanner.className = "status-banner";
-  camStatusBanner.textContent = "";
-}
-
-function processImageFile(file, withStamp = true) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Could not read image."));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error("Invalid image file."));
-      img.onload = () => {
-        const MAX_DIM = 1440;
-        let { width, height } = img;
-        if (width > MAX_DIM || height > MAX_DIM) {
-          const ratio = Math.min(MAX_DIM / width, MAX_DIM / height);
-          width = Math.round(width * ratio);
-          height = Math.round(height * ratio);
-        }
-
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(img, 0, 0, width, height);
-
-        if (withStamp) {
-          const pad = Math.round(Math.min(width, height) * 0.032);
-          const fontSize = Math.max(18, Math.round(width * 0.026));
-          ctx.save();
-          // Subtle bottom gradient bar for legibility
-          const grad = ctx.createLinearGradient(0, height - pad * 3.2, 0, height);
-          grad.addColorStop(0, "rgba(7, 44, 33, 0)");
-          grad.addColorStop(1, "rgba(7, 44, 33, 0.58)");
-          ctx.fillStyle = grad;
-          ctx.fillRect(0, height - pad * 3.2, width, pad * 3.2);
-
-          ctx.font = `600 ${fontSize}px Georgia, serif`;
-          ctx.fillStyle = "#eedec0";
-          ctx.textAlign = "right";
-          ctx.textBaseline = "bottom";
-          ctx.fillText("#OKtillforever'26  •  08.12.2026", width - pad, height - pad * 0.85);
-          ctx.restore();
-        }
-
-        resolve(canvas.toDataURL("image/jpeg", 0.84));
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
+  hymnsReader.querySelectorAll("[data-nav-key]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      haptic(6);
+      activeHymnKey = btn.dataset.navKey;
+      renderHymnsAndScripture();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
   });
 }
-
-async function handleFileSelected(file) {
-  if (!file) return;
-  rawSelectedFile = file;
-  clearCamStatus();
-  try {
-    processedDataUrl = await processImageFile(file, stampToggle.checked);
-    camPreviewImg.src = processedDataUrl;
-    camPreviewWrap.classList.add("has-photo");
-  } catch (err) {
-    showCamStatus(err.message || "Could not process photo.", "error");
-  }
-}
-
-takePhotoBtn.addEventListener("click", () => cameraCaptureInput.click());
-pickPhotoBtn.addEventListener("click", () => galleryPickInput.click());
-
-cameraCaptureInput.addEventListener("change", (e) => handleFileSelected(e.target.files?.[0]));
-galleryPickInput.addEventListener("change", (e) => handleFileSelected(e.target.files?.[0]));
-
-stampToggle.addEventListener("change", async () => {
-  if (!rawSelectedFile) return;
-  processedDataUrl = await processImageFile(rawSelectedFile, stampToggle.checked);
-  camPreviewImg.src = processedDataUrl;
-});
-
-function resetComposer() {
-  rawSelectedFile = null;
-  processedDataUrl = null;
-  cameraCaptureInput.value = "";
-  galleryPickInput.value = "";
-  camPreviewImg.removeAttribute("src");
-  camPreviewWrap.classList.remove("has-photo");
-}
-
-cancelPhotoBtn.addEventListener("click", () => {
-  resetComposer();
-  clearCamStatus();
-});
-
-function getLocalMemories() {
-  try {
-    return JSON.parse(localStorage.getItem(LOCAL_GALLERY_KEY) || "[]");
-  } catch {
-    return [];
-  }
-}
-
-function saveLocalMemory(memory) {
-  const list = getLocalMemories();
-  list.unshift(memory);
-  // Keep local demo cache light
-  localStorage.setItem(LOCAL_GALLERY_KEY, JSON.stringify(list.slice(0, 12)));
-}
-
-function renderGallery(items) {
-  if (!items || items.length === 0) {
-    galleryCount.textContent = "0 Moments";
-    galleryGrid.innerHTML = `
-      <div class="card empty-gallery" style="grid-column: 1 / -1;">
-        Be the first guest to snap and share a moment from <strong>#OKtillforever'26</strong>!
-      </div>`;
-    return;
-  }
-
-  galleryCount.textContent = `${items.length} Moment${items.length === 1 ? "" : "s"}`;
-  galleryGrid.innerHTML = items
-    .map(
-      (item) => `
-      <article class="memory-card">
-        <img src="${escapeHtml(item.image_url)}" alt="Wedding moment by ${escapeHtml(item.guest_name || "Guest")}" loading="lazy" />
-        <div class="memory-caption">
-          <strong>${escapeHtml(item.guest_name || "Wedding Guest")}</strong>
-          ${item.wish ? `<p>${escapeHtml(item.wish)}</p>` : ""}
-        </div>
-      </article>`
-    )
-    .join("");
-}
-
-async function loadGallery() {
-  try {
-    const res = await fetch("/api/photos");
-    if (!res.ok) throw new Error("API unavailable");
-    const data = await res.json();
-    if (data.configured) {
-      isCloudConfigured = true;
-      renderGallery(data.photos || []);
-      return;
-    }
-  } catch {
-    // Running locally or env vars not set yet — use local preview mode
-  }
-  isCloudConfigured = false;
-  renderGallery(getLocalMemories());
-}
-
-uploadPhotoBtn.addEventListener("click", async () => {
-  if (!processedDataUrl) return;
-  const guestName = guestNameInput.value.trim() || "Wedding Guest";
-  const wish = guestWishInput.value.trim();
-
-  uploadPhotoBtn.disabled = true;
-  uploadPhotoBtn.textContent = "Uploading...";
-  clearCamStatus();
-
-  try {
-    const res = await fetch("/api/upload", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        image: processedDataUrl,
-        guestName,
-        wish,
-      }),
-    });
-
-    if (res.ok) {
-      const result = await res.json();
-      if (result.configured) {
-        const driveNote = result.driveBackedUp ? " & backed up to Google Drive" : "";
-        showCamStatus(`Memory shared to the live album${driveNote}!`, "success");
-        resetComposer();
-        guestWishInput.value = "";
-        await loadGallery();
-        return;
-      }
-    }
-
-    // Fallback: local browser preview mode before Supabase/Vercel is connected
-    saveLocalMemory({
-      id: Date.now(),
-      guest_name: guestName,
-      wish,
-      image_url: processedDataUrl,
-      created_at: new Date().toISOString(),
-    });
-    showCamStatus(
-      "Saved in Local Preview Mode! Once deployed to Vercel with your Supabase & Google Drive keys, every guest photo syncs live to both.",
-      "info"
-    );
-    resetComposer();
-    guestWishInput.value = "";
-    renderGallery(getLocalMemories());
-  } catch {
-    saveLocalMemory({
-      id: Date.now(),
-      guest_name: guestName,
-      wish,
-      image_url: processedDataUrl,
-      created_at: new Date().toISOString(),
-    });
-    showCamStatus(
-      "Saved in Local Preview Mode! Connect Supabase & Google Drive on Vercel (see SETUP.md) to enable live cloud sync.",
-      "info"
-    );
-    resetComposer();
-    guestWishInput.value = "";
-    renderGallery(getLocalMemories());
-  } finally {
-    uploadPhotoBtn.disabled = false;
-    uploadPhotoBtn.textContent = "Share to Album";
-  }
-});
 
 // =========================================================
 // INIT
@@ -527,4 +360,3 @@ uploadPhotoBtn.addEventListener("click", async () => {
 renderMinisters();
 renderOrderOfService();
 renderHymnsAndScripture();
-loadGallery();
