@@ -27,6 +27,7 @@ export const WEDDING_DATA = {
     "Minister Yinka Akinfenwa",
     "Minister Kehinde Fanibe",
     "Minister Uwa Agboola",
+    "Minister John F. Fowler",
   ],
   orderOfService: [
     {

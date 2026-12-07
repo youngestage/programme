@@ -769,6 +769,10 @@ body.splash-active {
   white-space: nowrap;
 }
 
+.roll-name:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 .roll-sep {
   color: var(--gold-500);
   font-size: 0.56rem;

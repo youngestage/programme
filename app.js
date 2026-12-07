@@ -1,4 +1,4 @@
-import { WEDDING_DATA } from "./content.js";
+import { WEDDING_DATA } from "./content.js?v=22";
 
 // =========================================================
 // STATE
