@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Great+Vibes&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=20" />
+  <link rel="stylesheet" href="./styles.css?v=21" />
 </head>
 <body class="splash-active">
 
@@ -129,20 +129,8 @@
     </footer>
   </div>
 
-  <!-- SVG Optical Refraction Filter for True Liquid Glass -->
-  <svg width="0" height="0" style="position: absolute; pointer-events: none;" aria-hidden="true">
-    <defs>
-      <filter id="liquid-glass-refract" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
-        <feTurbulence type="fractalNoise" baseFrequency="0.012 0.032" numOctaves="2" seed="7" result="noise"/>
-        <feGaussianBlur in="noise" stdDeviation="2.2" result="smoothNoise"/>
-        <feDisplacementMap in="SourceGraphic" in2="smoothNoise" scale="30" xChannelSelector="R" yChannelSelector="G"/>
-      </filter>
-    </defs>
-  </svg>
-
-  <!-- Floating Liquid Glass Bottom Navigation (Iconsax) -->
+  <!-- Floating Frosted Bottom Navigation (Iconsax) -->
   <nav class="bottom-nav" aria-label="Programme sections">
-    <span class="nav-glass-lens" aria-hidden="true"></span>
     <span class="nav-indicator" aria-hidden="true"></span>
     <button class="nav-tab is-active" data-tab="programme" type="button">
       <!-- Iconsax: book-1 -->
