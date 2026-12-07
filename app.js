@@ -135,8 +135,11 @@ function escapeHtml(str = "") {
 
 function renderMinisters() {
   ministersList.innerHTML = WEDDING_DATA.ministers
-    .map((name) => `<span>${escapeHtml(name)}</span>`)
-    .join(`<span class="roll-sep" aria-hidden="true">✦</span>`);
+    .map(
+      (name) =>
+        `<span class="roll-name"><span class="roll-sep" aria-hidden="true">✦</span><span>${escapeHtml(name)}</span></span>`
+    )
+    .join("");
 }
 
 function renderBlockHtml(block) {
